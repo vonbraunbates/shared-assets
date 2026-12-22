@@ -1,5 +1,6 @@
 # Locally generated example outputs
-/examples/**/outputs/
+/examples/user-outputs/
+!/examples/user-outputs/README.md
 
 ## Core latex/pdflatex auxiliary files:
 *.aux
