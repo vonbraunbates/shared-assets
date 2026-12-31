@@ -5,7 +5,6 @@ include $(BENCHMARK_DIR)../common/Makefile
 BENCHMARK_JQ_DIR := $(BENCHMARK_DIR)scripts/jq
 BENCHMARK_AWK_DIR := $(BENCHMARK_DIR)scripts/awk
 
-AWK ?= awk
 SKOPEO ?= skopeo
 IMAGE  ?=
 
