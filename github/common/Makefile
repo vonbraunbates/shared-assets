@@ -1,6 +1,7 @@
 # Shared GitHub Actions workflow retrieval recipes.
 
 # Shell utilities need to be installed and on $PATH
+AWK ?= awk
 GH ?= gh
 JQ ?= jq
 
