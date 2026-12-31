@@ -6,14 +6,16 @@ include $(CSPELL_DIR)../../common/Makefile
 
 LOG_FILE ?=
 CSPELL_DICTIONARY ?=
+OUTPUT_DIR ?= /tmp/outputs
+CSPELL_CANDIDATES ?= $(OUTPUT_DIR)/cspell-candidates.txt
 
-.PHONY: help cspell-words cspell-review
+.PHONY: help cspell-extract cspell-words cspell-review
 .DEFAULT_GOAL := help
 
 help:
 	@printf '\nCSpell maintenance utilities\n\n'
 	@printf '%-24s %s\n' \
-		"cspell-words" "Extract unique unknown words" \
+		"cspell-extract" "Extract unique unknown words" \
 		"cspell-review" "Interactively update a dictionary" \
 		"debug-cspell" "Check configuration and script paths" \
 		"debug" "Display common GitHub configuration" \
@@ -53,7 +55,8 @@ debug-cspell: debug-common
 		fi; \
 	done
 
-cspell-words:
+# Extract mispellings from the linter log
+cspell-extract:
 	@set -eu; \
 	if [ -n "$(LOG_FILE)" ]; then \
 		log=$$(cat "$(LOG_FILE)"); \
@@ -64,11 +67,26 @@ cspell-words:
 		$(AWK) -f "$(CSPELL_DIR)scripts/awk/cspell-words.awk" | \
 		LC_ALL=C sort -u
 
+# Print the output of cspell-extract to file for review.
+# keep cspell-words as a phony target that explicitly regenerates the file, rather than an ordinary timestamp-based Make target. 
+# GitHub workflow logs are remote inputs, so Make cannot reliably determine whether an existing candidate file is up to date.
+cspell-words:
+	@set -eu; \
+	mkdir -p "$(dir $(CSPELL_CANDIDATES))"; \
+	$(MAKE) --no-print-directory cspell-extract \
+		> "$(CSPELL_CANDIDATES).tmp"; \
+	mv "$(CSPELL_CANDIDATES).tmp" "$(CSPELL_CANDIDATES)"; \
+	printf 'Candidates: %s\n' "$(CSPELL_CANDIDATES)"; \
+	printf 'Unique words: '; \
+	wc -l < "$(CSPELL_CANDIDATES)"
+
+# Do not make cspell-words a prerequisite of cspell-review!
+# Otherwise, Make could regenerate the candidate file and overwrite any manual edits made during review.
 cspell-review:
 	@set -eu; \
 	test -n "$(CSPELL_DICTIONARY)" || \
 		{ echo "ERROR: Specify CSPELL_DICTIONARY." >&2; exit 1; }; \
-	words=$$($(MAKE) --no-print-directory cspell-words); \
-	printf '%s\n' "$$words" | \
-		bash "$(CSPELL_DIR)scripts/bash/cspell-review.sh" \
-		"$(CSPELL_DICTIONARY)"
+	test -r "$(CSPELL_CANDIDATES)" || \
+		{ echo "ERROR: Run make cspell-words first." >&2; exit 1; }; \
+	bash "$(LINTING_DIR)scripts/bash/cspell-review.sh" \
+		"$(CSPELL_DICTIONARY)" < "$(CSPELL_CANDIDATES)"
