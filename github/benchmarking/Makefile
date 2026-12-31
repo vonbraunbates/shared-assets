@@ -9,8 +9,34 @@ AWK ?= awk
 SKOPEO ?= skopeo
 IMAGE  ?=
 
-.PHONY: image-ref image-size benchmark-run benchmark-pull
-.DEFAULT_GOAL := benchmark-run
+.PHONY: debug-benchmark image-ref image-size benchmark-run benchmark-pull
+.DEFAULT_GOAL := debug-benchmark
+
+debug-benchmark: debug-common
+	@printf '\n## Benchmarking configuration\n\n'
+	@printf '%-24s %s\n' \
+		"BENCHMARK_DIR" "$(BENCHMARK_DIR)" \
+		"BENCHMARK_JQ_DIR" "$(BENCHMARK_JQ_DIR)" \
+		"BENCHMARK_AWK_DIR" "$(BENCHMARK_AWK_DIR)" \
+		"AWK" "$(AWK)" \
+		"SKOPEO" "$(SKOPEO)" \
+		"IMAGE" "$(IMAGE)"
+	@printf '\n## Required files\n\n'
+	@set -eu; \
+	for file in \
+		"$(BENCHMARK_DIR)../common/Makefile" \
+		"$(BENCHMARK_JQ_DIR)/image-size.jq" \
+		"$(BENCHMARK_JQ_DIR)/benchmark-summary.jq" \
+		"$(BENCHMARK_JQ_DIR)/benchmark-steps.jq" \
+		"$(BENCHMARK_JQ_DIR)/benchmark-pull.jq" \
+		"$(BENCHMARK_AWK_DIR)/pull-events.awk"; do \
+		if [ -f "$$file" ] && [ -r "$$file" ]; then \
+			printf 'OK: %s\n' "$$file"; \
+		else \
+			printf 'ERROR: Missing or unreadable: %s\n' "$$file" >&2; \
+			exit 1; \
+		fi; \
+	done
 
 image-ref:
 	@set -eu; \
@@ -62,31 +88,3 @@ benchmark-pull:
 	log=$$($(MAKE) --no-print-directory job-log); \
 	events=$$(printf '%s\n' "$$log" | $(AWK) -f "$(BENCHMARK_AWK_DIR)/pull-events.awk"); \
 	printf '%s\n' "$$events" | $(JQ) -Rrs -f "$(BENCHMARK_JQ_DIR)/benchmark-pull.jq"
-
-.PHONY: debug-benchmark
-
-debug-benchmark: debug
-	@printf '\n## Benchmarking configuration\n\n'
-	@printf '%-24s %s\n' \
-		"BENCHMARK_DIR" "$(BENCHMARK_DIR)" \
-		"BENCHMARK_JQ_DIR" "$(BENCHMARK_JQ_DIR)" \
-		"BENCHMARK_AWK_DIR" "$(BENCHMARK_AWK_DIR)" \
-		"AWK" "$(AWK)" \
-		"SKOPEO" "$(SKOPEO)" \
-		"IMAGE" "$(IMAGE)"
-	@printf '\n## Required files\n\n'
-	@set -eu; \
-	for file in \
-		"$(BENCHMARK_DIR)../common/Makefile" \
-		"$(BENCHMARK_JQ_DIR)/image-size.jq" \
-		"$(BENCHMARK_JQ_DIR)/benchmark-summary.jq" \
-		"$(BENCHMARK_JQ_DIR)/benchmark-steps.jq" \
-		"$(BENCHMARK_JQ_DIR)/benchmark-pull.jq" \
-		"$(BENCHMARK_AWK_DIR)/pull-events.awk"; do \
-		if [ -f "$$file" ] && [ -r "$$file" ]; then \
-			printf 'OK: %s\n' "$$file"; \
-		else \
-			printf 'ERROR: Missing or unreadable: %s\n' "$$file" >&2; \
-			exit 1; \
-		fi; \
-	done
