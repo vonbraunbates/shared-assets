@@ -1,19 +1,12 @@
-GH ?= gh
-JQ ?= jq
+# Include the common recipes
+BENCHMARK_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+include $(BENCHMARK_DIR)../common/Makefile
+
 SKOPEO ?= skopeo
-AWK ?= awk
-JQ_DIR := scripts/jq
-AWK_DIR := scripts/awk
+IMAGE  ?=
 
-WORKFLOW ?= mega-linter.yml
-BRANCH   ?= ml
-JOB_NAME ?= MegaLinter
-
-RUN_ID ?=
-JOB_ID ?=
-IMAGE ?=
-
-.PHONY: image-ref image-size run-id job-id job-log benchmark-run benchmark-pull
+.PHONY: image-ref image-size benchmark-run benchmark-pull
+.DEFAULT_GOAL := benchmark-run
 
 image-ref:
 	@set -eu; \
@@ -37,40 +30,6 @@ image-size:
 	printf 'Image\t%s\n' "$$image"; \
 	printf '%s\n' "$$manifest" | $(JQ) -er \
 		-f "$(JQ_DIR)/image-size.jq"
-
-run-id:
-	@set -eu; \
-	id="$(RUN_ID)"; \
-	if [ -z "$$id" ]; then \
-		data=$$($(GH) run list \
-			--workflow "$(WORKFLOW)" \
-			--branch "$(BRANCH)" \
-			--limit 1 \
-			--json databaseId); \
-		id=$$(printf '%s\n' "$$data" | $(JQ) -r -f "$(JQ_DIR)/run-id.jq"); \
-	fi; \
-	test -n "$$id" || \
-		{ echo "ERROR: No run found." >&2; exit 1; }; \
-	printf '%s\n' "$$id"
-
-job-id:
-	@set -eu; \
-	id="$(JOB_ID)"; \
-	if [ -z "$$id" ]; then \
-		run_id=$$($(MAKE) --no-print-directory run-id); \
-		data=$$($(GH) run view "$$run_id" \
-			--json jobs); \
-		id=$$(printf '%s\n' "$$data" | $(JQ) -r --arg name "$(JOB_NAME)" -f "$(JQ_DIR)/job-id.jq"); \
-	fi; \
-	test -n "$$id" || \
-		{ echo "ERROR: No matching job found." >&2; exit 1; }; \
-	printf '%s\n' "$$id"
-
-job-log:
-	@set -eu; \
-	run_id=$$($(MAKE) --no-print-directory run-id); \
-	job_id=$$($(MAKE) --no-print-directory job-id RUN_ID="$$run_id"); \
-	$(GH) run view "$$run_id" --job "$$job_id" --log
 
 benchmark-run:
 	@set -eu; \
